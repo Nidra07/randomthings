@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +23,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: Type check
         run: npm run lint
       - name: Unit and integration tests
@@ -45,8 +48,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Generate ephemeral test secrets
         run: |
-          echo "DEMO_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
-          echo "APP_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          demo=$(openssl rand -hex 12)
+          secret=$(openssl rand -hex 24)
+          echo "::add-mask::$demo"
+          echo "::add-mask::$secret"
+          echo "DEMO_PASSWORD=$demo" >> "$GITHUB_ENV"
+          echo "APP_SECRET=$secret" >> "$GITHUB_ENV"
       - name: End-to-end, accessibility, performance and PWA checks
         run: npx playwright test
         env:
