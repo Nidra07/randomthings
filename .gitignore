@@ -1,0 +1,16 @@
+node_modules
+.next
+.next-e2e
+.playwright-browsers
+test-results
+playwright-report
+out
+data
+*.db
+*.db-*
+.env
+.env.local
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
+coverage

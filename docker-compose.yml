@@ -1,0 +1,28 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: restro-os:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (at least 32 characters) in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+      DATABASE_PATH: /app/data/restro.db
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    volumes:
+      - restro-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  restro-data:

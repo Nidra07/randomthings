@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/*
+ * The template hard-codes its colours, so it needs no theme tokens. These two lines give Tailwind's
+ * font-sans and font-mono the system font stacks the template is designed with (nothing is
+ * downloaded, so builds work offline).
+ */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Source Code Pro", Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  /* Tailwind 4 dropped the pointer cursor on buttons; restore it */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}

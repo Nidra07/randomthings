@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Restro OS — Codebase Audit Report (2026-12-22)</title>
+<style>
+  :root { --paper:#FFF3E6; --ink:#22190F; --muted:#6b5b4d; --line:#e4d6c6; --green:#0F6B4F; --amber:#9a5b00; --red:#a1251b; --card:#fffaf4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 21px; margin: 36px 0 12px; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  p, li { max-width: 78ch; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .card b { display:block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .card span { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid var(--line); }
+  th { background: #f7e9da; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  .tag { display:inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .hi { background:#fbe0dc; color: var(--red); }
+  .md { background:#fdeccf; color: var(--amber); }
+  .lo { background:#e4efe9; color: var(--green); }
+  code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background:#f1e3d3; padding:1px 4px; border-radius:4px; }
+  .note { background: var(--card); border-left: 4px solid var(--green); padding: 10px 14px; border-radius: 8px; }
+  .warn { background: var(--card); border-left: 4px solid var(--amber); padding: 10px 14px; border-radius: 8px; }
+  @media (max-width: 700px) { table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; } th, td { min-width: 9rem; } }
+  @media print { body { background:#fff; } main { padding: 0; } .card, table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Restro OS — Codebase Audit Report</h1>
+  <p class="sub">Audit date: 2026-12-22 · Scope: entire repository (API, services, schema/migrations, UI, PWA, tests, config, deployment) · Basis: static code review and test inspection, not a penetration or load test.</p>
+
+  <div class="cards">
+    <div class="card"><b>18</b><span>modules present, 0 missing</span></div>
+    <div class="card"><b>226</b><span>API route declarations (15 modules)</span></div>
+    <div class="card"><b>85</b><span>domain tables (+ schema_migrations)</span></div>
+    <div class="card"><b>40</b><span>UI page files across surfaces</span></div>
+    <div class="card"><b>89</b><span>Vitest tests passing (15 files)</span></div>
+    <div class="card"><b>9</b><span>Playwright E2E tests passing</span></div>
+  </div>
+
+  <h2>Executive summary</h2>
+  <p>The previous audit's critical authentication, secret-handling, file-upload, backup, pricing and tenant-scoping findings are fixed in code and covered by regression tests. The marketing site, staff workspace (tables, orders/billing, kitchen, menu, stock, team, guests, settings) and platform console are built and API-backed.</p>
+  <div class="warn"><strong>Remaining risk is product completeness and operational readiness, not an auth or tenant-isolation bypass:</strong> no real payment/SMS/AI/print integrations, no background workers or realtime, no diner storefront UI, no offline POS client, GST/credit-note gaps, and unthrottled public write endpoints.</div>
+  <p>Counts of open findings: <span class="tag hi">0 Critical</span> <span class="tag hi">7 High</span> <span class="tag md">10 Medium</span> <span class="tag lo">5 Low</span>.</p>
+
+  <h2>High findings</h2>
+  <table>
+    <tr><th>ID</th><th>Finding</th><th>Evidence / impact</th><th>Fix</th></tr>
+    <tr><td>H-01</td><td>Public write endpoints have no abuse controls</td><td><code>src/server/routes/public.ts</code>: cart, orders, feedback, leads, reservations, assistant are anonymous with no rate limit/CAPTCHA. Spam and quota burn risk.</td><td>Per-IP/phone/session rate limits and CAPTCHA; reuse DB <code>rateLimit</code>.</td></tr>
+    <tr><td>H-02</td><td>Payment webhook replay / mock gateway</td><td><code>billing.ts</code>: HMAC verified with per-tenant secret, but no timestamp/nonce or persisted event-ID dedupe; gateway is mock-only.</td><td>Timestamp + nonce, unique event IDs, real PSP adapter behind provider interface.</td></tr>
+    <tr><td>H-03</td><td>Secrets at rest and local fallback</td><td>TOTP secret plaintext in <code>users.two_factor_secret</code>; <code>crypto.ts</code> falls back to a known constant outside production.</td><td>Encrypt 2FA secrets; explicit local-only flag; key rotation.</td></tr>
+    <tr><td>H-04</td><td>Missing UI surfaces from docs/06</td><td>No diner storefront/menu/cart/checkout/order-status/booking UI, no directory page (alias forwards to home), no about/blog/legal pages, no i18n.</td><td>Build diner UI on public APIs, directory page, legal pages, translation catalogs.</td></tr>
+    <tr><td>H-05</td><td>No workers, scheduler or realtime</td><td><code>print_jobs</code> never dispatched; <code>ai_jobs</code> never run; no cleanup/renewal/reminder/scheduled-backup jobs; KDS polls.</td><td>SQLite-backed job runner/cron, SSE/WebSocket for KDS/orders, cleanup jobs.</td></tr>
+    <tr><td>H-06</td><td>GST and credit-note integrity</td><td>Order flow always sets <code>interState: false</code>; buyer GSTIN/place of supply unused; two credit-note tables; new notes tax 0 and excluded from reports; no GSTR export; UTC dates.</td><td>Derive place of supply, validate GSTIN, unify notes, include in GST reports, GSTR-1/3B export, outlet timezone.</td></tr>
+    <tr><td>H-07</td><td>Offline POS absent client-side</td><td><code>public/sw.js</code> caches shell/assets and offline page only; no IndexedDB outbox, pending-count indicator or replay.</td><td>Client outbox + sync replay, connection state, conflict UI, device registry.</td></tr>
+  </table>
+
+  <h2>Medium and low findings</h2>
+  <table>
+    <tr><th>ID</th><th>Finding</th><th>Severity</th></tr>
+    <tr><td>M-01</td><td>Membership restaurant-level; invited outlet not enforced; any member can switch outlets</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-02</td><td>Coupon max-use race; no per-customer limit</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-03</td><td>No customer data export/erasure/anonymization or retention policy</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-04</td><td>Backups unencrypted whole-DB copies; no schedule or tested restore</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-05</td><td>Delivery proof <code>fileUrl</code> not validated against uploaded signed files</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-06</td><td>Modifier group min/max rules not enforced in order resolution</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-07</td><td>Batches not consumed FIFO/expiry; batch vs ingredient stock drift</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-08</td><td>No request IDs, structured logs, metrics/tracing, error tracking</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-09</td><td>Sparse FK constraints (8 REFERENCES across 85 tables); no migration rollback/checksum tests</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>M-10</td><td>File access not audited; audit log not tamper-evident; approvals derived from audit; PIN throttle risk</td><td><span class="tag md">Medium</span></td></tr>
+    <tr><td>L-01</td><td>No <code>/robots.txt</code>; sitemap only via API route</td><td><span class="tag lo">Low</span></td></tr>
+    <tr><td>L-02</td><td>No JSON-LD/structured data; no legal/about/blog pages</td><td><span class="tag lo">Low</span></td></tr>
+    <tr><td>L-03</td><td>No i18n catalogs (English/Hindi)</td><td><span class="tag lo">Low</span></td></tr>
+    <tr><td>L-04</td><td>No scheduled cleanup of expired sessions/OTP/idempotency keys/stale carts</td><td><span class="tag lo">Low</span></td></tr>
+    <tr><td>L-05</td><td>No sync device management/revocation; no load/security test suite</td><td><span class="tag lo">Low</span></td></tr>
+  </table>
+
+  <h2>Fully landed controls</h2>
+  <p class="note">OTP uses <code>crypto.randomInt</code> and hides <code>devCode</code> in production; 2FA on OTP verify; DB-backed rate limits and auth failure audits; <code>APP_SECRET</code> required in production; settings permission-checked and redacted; raster-only uploads served via authenticated same-tenant HMAC URLs; backups platform-admin only; atomic idempotency with request hash; server-derived item prices and manager-PIN custom lines; outlet-all restricted to owner/manager; low-stock crossing and negative-stock visibility; security headers/CSP; PWA service worker never caches API responses; CI/Docker/runbook present.</p>
+
+  <h2>Module status M01–M18</h2>
+  <table>
+    <tr><th>Module</th><th>Status</th><th>Key remaining gap</th></tr>
+    <tr><td>M01 Onboarding, auth, staff</td><td>Partial</td><td>2FA secret plaintext, no self-service reset, membership not outlet-scoped</td></tr>
+    <tr><td>M02 Storefront and QR</td><td>Partial</td><td>No diner UI; public endpoints unthrottled; no cart expiry</td></tr>
+    <tr><td>M03 Ordering and tables</td><td>Partial</td><td>No inter-state flag from orders, modifier min/max, merge/transfer, realtime</td></tr>
+    <tr><td>M04 Delivery and riders</td><td>Partial</td><td>No rider app/tracking/COD; proof file not validated; no dispatch UI</td></tr>
+    <tr><td>M05 Menu and catalogue</td><td>Partial</td><td>No schedule menus/allergens/images; scan placeholder; combo UI absent</td></tr>
+    <tr><td>M06 Inventory and purchasing</td><td>Partial</td><td>No FIFO batch consumption, outlet transfers, purchase invoice lifecycle</td></tr>
+    <tr><td>M07 Kitchen, KDS, printing</td><td>Partial</td><td>No printer worker/driver; polling instead of realtime</td></tr>
+    <tr><td>M08 POS and offline billing</td><td>Partial</td><td>No client offline queue/device management</td></tr>
+    <tr><td>M09 Payments</td><td>Partial</td><td>Mock gateway; webhook replay protection; no reconciliation</td></tr>
+    <tr><td>M10 GST and invoicing</td><td>Partial</td><td>IGST unreachable on orders; parallel notes; no GSTR export; UTC dates</td></tr>
+    <tr><td>M11 Loss control and cash</td><td>Partial</td><td>Approvals derived from audit; no loss-control workflow; no tamper-evident log</td></tr>
+    <tr><td>M12 Reservations</td><td>Partial</td><td>No public throttling/reminders/waitlist; UTC; deposit overflow rejected</td></tr>
+    <tr><td>M13 CRM, loyalty, marketing</td><td>Partial</td><td>Campaign send local only; coupon race; no privacy export/erase</td></tr>
+    <tr><td>M14 Reports</td><td>Partial</td><td>Notes not reconciled; UTC dates; no scheduled reports</td></tr>
+    <tr><td>M15 Platform and subscriptions</td><td>Partial</td><td>No dunning/renewal scheduler/collection; flags unevaluated; backup unencrypted</td></tr>
+    <tr><td>M16 Multi-outlet</td><td>Partial</td><td>Outlet scope not on memberships; no transfers; limited consolidated pricing UI</td></tr>
+    <tr><td>M17 AI features</td><td>Partial</td><td>Deterministic local provider; no worker/retry; no PII/safety controls</td></tr>
+    <tr><td>M18 PWA, SEO, integrations</td><td>Partial</td><td>PWA shell exists; no diner/directory UI, robots.txt, i18n, connectors</td></tr>
+  </table>
+
+  <h2>Remediation order</h2>
+  <ol>
+    <li>H-01 public endpoint throttling, H-02 webhook replay + real PSP, H-03 secret encryption.</li>
+    <li>H-04 diner storefront and missing pages, H-07 offline POS client.</li>
+    <li>H-05 workers/scheduler/realtime, H-06 GST and unified notes.</li>
+    <li>Medium items: outlet scoping, coupon atomicity, privacy endpoints, FIFO batches, proof validation, modifier rules, encrypted backups + restore drill, observability, FKs/indexes, audit chain.</li>
+    <li>Low items: SEO/robots/JSON-LD, i18n, cleanup jobs, device management, load/security tests.</li>
+  </ol>
+  <p class="sub">Detailed reports: <code>docs/audit/00-AUDIT-OVERVIEW.md</code>, <code>docs/audit/01-MODULE-AUDIT.md</code>, <code>docs/audit/02-SECURITY-PLATFORM-AUDIT.md</code>, <code>docs/audit/03-REMEDIATION-ROADMAP.md</code>. No source code was modified in this audit pass.</p>
+</main>
+</body>
+</html>

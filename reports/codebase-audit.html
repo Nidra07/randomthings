@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant SaaS Codebase Audit — Business Modules, Security &amp; Gaps</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm 16mm; }
+  * { box-sizing: border-box; }
+  html { background: #e9e7e1; }
+  body {
+    margin: 0; color: #151515; background: #e9e7e1;
+    font: 10.2pt/1.5 "Inter", "Segoe UI", Arial, sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm 14mm 16mm;
+    background: #faf9f5; position: relative;
+  }
+  @media screen and (max-width: 760px) {
+    html, body { background: #faf9f5; overflow-x: hidden; }
+    html body .page { width: 100%; max-width: 100%; min-height: 0; margin: 0; padding: 20px 14px 24px; }
+    html body .page-break { margin-top: 24px; padding-top: 20px; }
+    html body header.cover { min-height: auto; border-top-width: 6px; padding-top: 20px; gap: 28px; }
+    html body h1 { font-size: 28pt; overflow-wrap: anywhere; }
+    html body h2 { font-size: 17pt; }
+    html body .lead { font-size: 12pt; max-width: none; }
+    html body .meta { grid-template-columns: 1fr 1fr; }
+    html body .metrics { grid-template-columns: 1fr 1fr; }
+    html body .grid2 { grid-template-columns: 1fr; }
+    html body .metric .v { font-size: 20pt; }
+    html body .toc, html body .two-col-list { columns: 1; }
+    html body table { table-layout: fixed; font-size: 8pt; }
+    html body th, html body td, html body code, html body .mono, html body p, html body li { overflow-wrap: anywhere; word-break: break-word; }
+    html body .module-head { flex-wrap: wrap; }
+    html body .footer { position: static; margin-top: 24px; }
+  }
+  @media print {
+    html, body { background: #fff; }
+    .page { width: auto; min-height: 0; margin: 0; padding: 0; background: #fff; }
+    .page-break { break-before: page; page-break-before: always; }
+    .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+  .page-break { margin-top: 18mm; padding-top: 8mm; border-top: 1px solid #d8d4ca; }
+  header.cover {
+    min-height: 252mm; display: flex; flex-direction: column; justify-content: space-between;
+    border-top: 8px solid #e30613; padding-top: 12mm;
+  }
+  .kicker { text-transform: uppercase; letter-spacing: .14em; font-size: 8.5pt; font-weight: 700; color: #e30613; }
+  h1 { font-size: 38pt; line-height: 1.02; letter-spacing: -.03em; margin: 8mm 0 4mm; font-weight: 800; }
+  h2 { font-size: 19pt; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 4mm; font-weight: 800; }
+  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; font-weight: 750; }
+  h4 { font-size: 10.5pt; margin: 4mm 0 1.2mm; font-weight: 750; }
+  p { margin: 0 0 3mm; }
+  .lead { font-size: 14pt; line-height: 1.35; max-width: 165mm; color: #333; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-top: 10mm; }
+  .meta div { border-top: 2px solid #111; padding-top: 2.5mm; font-size: 9pt; }
+  .meta strong { display: block; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #666; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 5mm 0 6mm; }
+  .metric { border: 1px solid #d7d2c7; background: #fff; padding: 4mm; }
+  .metric .v { font-size: 24pt; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .metric .l { font-size: 8.2pt; color: #5a5a5a; margin-top: 1.5mm; text-transform: uppercase; letter-spacing: .06em; }
+  .callout { border-left: 5px solid #e30613; background: #fff1f1; padding: 4mm 5mm; margin: 4mm 0; }
+  .callout strong { color: #a8000c; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .card { border: 1px solid #d7d2c7; background: #fff; padding: 4mm; break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 8.7pt; line-height: 1.38; }
+  th { text-align: left; background: #151515; color: #fff; padding: 2.2mm 2.4mm; font-size: 7.8pt; text-transform: uppercase; letter-spacing: .06em; }
+  td { border-bottom: 1px solid #ddd8cd; padding: 2.2mm 2.4mm; vertical-align: top; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  code, .mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.1pt; background: #f0ede6; padding: .2mm .8mm; border-radius: 2px; }
+  .badge { display: inline-block; font-size: 7.3pt; font-weight: 800; letter-spacing: .04em; padding: .7mm 1.8mm; border-radius: 2px; color: #fff; white-space: nowrap; }
+  .crit { background: #b00020; } .high { background: #d85b00; } .med { background: #8a6d00; } .low { background: #4c6475; }
+  .ok { color: #0b6b3a; font-weight: 700; } .partial { color: #9a5a00; font-weight: 700; } .missing { color: #b00020; font-weight: 700; }
+  ul { margin: 1.5mm 0 3mm; padding-left: 5mm; }
+  li { margin-bottom: 1.1mm; }
+  .toc { columns: 2; column-gap: 8mm; font-size: 10pt; }
+  .toc div { break-inside: avoid; padding: 1.6mm 0; border-bottom: 1px solid #ddd8cd; }
+  .toc span { color: #e30613; font-weight: 800; margin-right: 2mm; }
+  .module { border-top: 2px solid #151515; padding: 3.5mm 0 2mm; break-inside: avoid; }
+  .module-head { display: flex; justify-content: space-between; gap: 4mm; align-items: baseline; }
+  .module h3 { margin: 0; }
+  .small { font-size: 8.3pt; color: #555; }
+  .footer { position: absolute; bottom: 8mm; left: 14mm; right: 14mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #777; border-top: 1px solid #d8d4ca; padding-top: 2mm; }
+  @media print { .footer { position: static; margin-top: 8mm; } }
+  .two-col-list { columns: 2; column-gap: 7mm; }
+  .roadmap li { margin-bottom: 2mm; }
+  .tag { display: inline-block; font-size: 7.5pt; border: 1px solid #bbb4a7; padding: .2mm 1.4mm; margin-right: 1mm; border-radius: 2px; color: #444; }
+</style>
+</head>
+<body>
+<section class="page">
+  <header class="cover">
+    <div>
+      <div class="kicker">Repository audit · 2026-12-21</div>
+      <h1>Restaurant SaaS<br>Codebase Audit</h1>
+      <p class="lead">Business-module coverage, security loopholes, missing product surfaces and prioritized remediation across M01–M18, the shared platform and the repository test suite.</p>
+      <div class="meta">
+        <div><strong>Scope</strong>Entire repository: <code>src/</code>, <code>docs/</code>, <code>modules/</code>, <code>tests/</code>, config</div>
+        <div><strong>Method</strong>Static code/spec review, route &amp; schema counting, existing automated checks</div>
+        <div><strong>Status</strong>Backend core present · not production-ready · UI/PWA absent</div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="v">221</div><div class="l">API routes</div></div>
+        <div class="metric"><div class="v">27</div><div class="l">Public routes</div></div>
+        <div class="metric"><div class="v">84</div><div class="l">Domain tables</div></div>
+        <div class="metric"><div class="v">57</div><div class="l">Automated tests</div></div>
+      </div>
+      <div class="callout"><strong>Bottom line:</strong> the backend covers the main happy paths, but six critical gaps block production: OTP login leaks codes and bypasses 2FA, settings expose the webhook secret to all staff, signing/webhook secrets have known defaults, uploaded files are public and allow active content, tenant backups copy the full database, and there is no application frontend or PWA.</div>
+    </div>
+    <div class="small">Audit reports are also stored as Markdown in <code>docs/audit/</code>. No live penetration, load, concurrency or production-deployment test was performed.</div>
+  </header>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">Contents</div>
+  <h2>Audit map</h2>
+  <div class="toc">
+    <div><span>01</span>Executive snapshot &amp; severity model</div>
+    <div><span>02</span>Critical findings</div>
+    <div><span>03</span>High-severity findings</div>
+    <div><span>04</span>Medium &amp; low findings</div>
+    <div><span>05</span>Module audit M01–M18 (part 1)</div>
+    <div><span>06</span>Module audit M01–M18 (part 2)</div>
+    <div><span>07</span>Cross-cutting: data, tests, ops</div>
+    <div><span>08</span>Remediation roadmap &amp; acceptance gate</div>
+  </div>
+
+  <h2 style="margin-top:10mm">01 · Executive snapshot</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>What is implemented</h3>
+      <ul>
+        <li>Auth, sessions, staff, invitations, 2FA, settings, outlets, uploads, domains, backups, sync.</li>
+        <li>Menu/categories/variants/modifiers/combos, import/export/scan.</li>
+        <li>Orders, KOT/print queue, tables/QR, delivery zones/couriers/proofs.</li>
+        <li>Billing with integer paise and GST CGST/SGST/IGST helpers, payments, refunds, voids, split bills, cash sessions.</li>
+        <li>Inventory ingredients, recipes, purchases, wastages, vendors, batches.</li>
+        <li>Reservations, deposits, CRM/loyalty/coupons/campaigns, reports, platform admin, AI endpoints, directory/sitemap.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What is missing or mock-only</h3>
+      <ul>
+        <li>No pages/UI at all: <code>src/app</code> only has the API catch-all route; <code>/</code> is 404.</li>
+        <li>No PWA manifest, service worker, offline POS shell, icons, robots.txt or structured data.</li>
+        <li>No realtime KDS/storefront updates; no print worker; no background job runner.</li>
+        <li>Payment gateway, AI provider, OTP/SMS and campaigns are local mocks/deterministic placeholders.</li>
+        <li>No full GST filing pack export, no inter-state flow from orders, duplicate note systems.</li>
+        <li>No production config validation, structured logging, rate limiting, CSP/security headers or observability.</li>
+      </ul>
+    </div>
+  </div>
+
+  <table class="avoid-break">
+    <thead><tr><th>Severity</th><th>Count</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge crit">CRITICAL</span></td><td>6</td><td>Exploitable auth/data-isolation issue, secret exposure, or missing product surface required to operate</td></tr>
+      <tr><td><span class="badge high">HIGH</span></td><td>12</td><td>Financial/tax integrity, permission, audit, or major functional gap</td></tr>
+      <tr><td><span class="badge med">MEDIUM</span></td><td>14</td><td>Module incompleteness, reliability, consistency or operational weakness</td></tr>
+      <tr><td><span class="badge low">LOW</span></td><td>8</td><td>Hardening, documentation, maintainability and minor API/UX gaps</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Verified repository metrics</h3>
+  <table>
+    <thead><tr><th>Area</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Stack</td><td>Next.js 15.5.31 App Router, TypeScript strict, raw SQL over <code>better-sqlite3</code>, local filesystem storage</td></tr>
+      <tr><td>Tables &amp; migrations</td><td>84 domain tables (66 in <code>src/lib/schema.ts</code> + 18 migration-only) plus <code>schema_migrations</code>; 13 migration files</td></tr>
+      <tr><td>Permissions</td><td>28 permission actions in <code>src/lib/permissions.ts</code></td></tr>
+      <tr><td>Tests</td><td>9 test files, 57 tests; latest full run passed 9 files / 57 tests</td></tr>
+      <tr><td>Checks</td><td><code>vitest</code>, <code>tsc --noEmit</code>, <code>next build</code> passed on the current code</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">02 · Critical findings</div>
+  <h2>Six issues block production</h2>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-01 · OTP sign-in leaks codes and bypasses 2FA</h3><span class="badge crit">CRITICAL</span></div>
+    <p><code>POST /auth/otp/request</code> returns <code>devCode</code> in the JSON response unconditionally (<code>src/server/routes/auth.ts:328–347</code>) and uses <code>Math.random()</code> (<code>:340</code>). <code>POST /auth/otp/verify</code> creates a session without checking <code>users.two_factor_enabled</code> (<code>:350–387</code>). Cooldown is per phone only; no per-IP limit; auth failures are not audit-logged.</p>
+    <p><strong>Fix:</strong> gate <code>devCode</code> behind explicit local mode, use <code>crypto.randomInt</code>, require 2FA before session creation, add rate limits/audit events, integrate real SMS provider.</p>
+  </div>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-02 · Settings expose webhook secret to all staff</h3><span class="badge crit">CRITICAL</span></div>
+    <p><code>GET /settings</code> calls only <code>readTenant</code> (<code>src/server/routes/admin.ts:208–213</code>), so waiter/kitchen/cashier can read every setting, including <code>payments.gateway_webhook_secret</code> from <code>DEFAULT_SETTINGS</code> (<code>src/lib/settings.ts:23</code>) and UPI details.</p>
+    <p><strong>Fix:</strong> require settings permission, redact secret keys for non-owners, rotate the default secret, fail closed when unset.</p>
+  </div>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-03 · Known default signing and webhook secrets</h3><span class="badge crit">CRITICAL</span></div>
+    <p>Token signing falls back to <code>restro-os-local-dev-secret</code> (<code>src/lib/crypto.ts:29–31</code>); webhook verification falls back to <code>local-webhook-secret</code> (<code>src/server/services/billing.ts:274–280</code>, <code>src/lib/settings.ts:23</code>). Both allow forgery when unconfigured.</p>
+    <p><strong>Fix:</strong> require <code>APP_SECRET</code> and per-tenant webhook secrets at startup; remove fallbacks and validate strength.</p>
+  </div>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-04 · Uploaded files: public access + stored XSS</h3><span class="badge crit">CRITICAL</span></div>
+    <p>Upload accepts base64 content and stores it; <code>GET /files/:name</code> is unauthenticated and serves stored files. SVG/HTML active content executes in the application origin; verification/receipt documents lack tenant-scoped retrieval.</p>
+    <p><strong>Fix:</strong> reject SVG/HTML/JS, serve as attachment from isolated domain with CSP, require authenticated signed/tenant-scoped access, enforce size/type limits.</p>
+  </div>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-05 · Tenant backup copies whole database</h3><span class="badge crit">CRITICAL</span></div>
+    <p><code>POST /backups</code> is callable by a tenant owner (<code>settings.manage</code>), copies the full multi-tenant SQLite file and returns its path. This breaks tenant isolation and allows disk-exhaustion abuse.</p>
+    <p><strong>Fix:</strong> remove tenant-facing full backups; make backups platform/ops-only, encrypted, off-web-root, rate-limited and audited.</p>
+  </div>
+
+  <div class="module avoid-break">
+    <div class="module-head"><h3>C-06 · No frontend, PWA or product screens</h3><span class="badge crit">CRITICAL</span></div>
+    <p><code>src/app</code> contains only the API catch-all route. There is no root page/layout, POS/admin/KDS/storefront UI, manifest or service worker, so opening the app returns 404. The backend cannot be operated by staff or diners.</p>
+    <p><strong>Fix:</strong> build screens from <code>docs/06-ux-screens.md</code>, add responsive layouts, accessibility checks, PWA shell/offline POS and Playwright E2E.</p>
+  </div>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">03 · High-severity findings</div>
+  <h2>Integrity, access and isolation gaps</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Finding &amp; evidence</th><th>Required fix</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge high">H-01</span></td><td><strong>Outlet scoping not enforced.</strong> <code>memberships</code> has no <code>outlet_id</code>; invitation stores outlet but acceptance creates restaurant-level membership; any member can switch to any restaurant outlet.</td><td>Add membership–outlet mapping, enforce in <code>readTenant</code>/switch-outlet/reports/orders, add isolation tests.</td></tr>
+      <tr><td><span class="badge high">H-02</span></td><td><strong>Partial tenant scoping.</strong> File retrieval and backups are unscoped; settings leak bypasses roles. Review queries by <code>id</code> only before authorization.</td><td>Systematic tenant-isolation test per route; mandatory tenant predicate or ownership helper.</td></tr>
+      <tr><td><span class="badge high">H-03</span></td><td><strong>Idempotency partial/racy.</strong> Global key handling applies only to authenticated tenant requests; public routes rely on per-route keys; check-then-handler-then-insert allows concurrent duplicates; many writes ignore keys.</td><td>Atomically reserve keys before side effects, hash request body, cover public/platform routes, conflict on body mismatch.</td></tr>
+      <tr><td><span class="badge high">H-04</span></td><td><strong>Audit coverage inconsistent.</strong> No audit calls in inventory routes, CRM, reservations, public, AI, reports, loyalty, kitchen, sync, storage. Purchase logged; wastage/adjustment/batch, campaigns, reservations, public orders, auth failures, platform flags, backups, file access are not.</td><td>Central audit middleware/coverage matrix with actor, tenant, before/after, request ID, IP/UA; append-only log.</td></tr>
+      <tr><td><span class="badge high">H-05</span></td><td><strong>POS custom lines/modifiers bypass price/tax controls.</strong> <code>POST /orders</code> accepts client <code>pricePaise</code>/<code>taxRateBps</code>, <code>allowCustomLines</code> and arbitrary modifier name/price without manager approval (<code>orders.ts:13–53,128–145</code>); modifier min/max rules not enforced.</td><td>Derive price/tax/HSN from menu DB only; restrict custom lines to owner/manager + PIN + audit; validate modifier groups.</td></tr>
+      <tr><td><span class="badge high">H-06</span></td><td><strong>GST inter-state &amp; note inconsistencies.</strong> Orders never set <code>interState: true</code>; IGST unreachable. Legacy <code>credit_notes</code> conflicts with new <code>credit_debit_notes</code> (<code>tax_paise = 0</code>, absent from GST reports). Dates/FY use UTC.</td><td>Unify notes, link tax to bills/reports, use place of supply + GSTIN validation, timezone-aware reporting and filing export.</td></tr>
+      <tr><td><span class="badge high">H-07</span></td><td><strong>Inventory integrity bugs.</strong> Low-stock condition checks <code>newQty &gt; ing.stock_qty</code> while testing <code>finalQty &lt;= threshold</code>; negative stock clamped to zero; batches never consumed by recipe/order deductions.</td><td>Fix threshold-crossing logic, flag/block negative stock, FIFO batch allocation and reversal on refund/void.</td></tr>
+      <tr><td><span class="badge high">H-08</span></td><td><strong>Coupon/campaign edge cases.</strong> Coupon max-use check and redemption insert are separate writes; campaigns only count/notify locally, with no provider and weak consent enforcement.</td><td>Transactional coupon limits + per-customer caps; require marketing consent for all promotional sends; provider adapter.</td></tr>
+      <tr><td><span class="badge high">H-09</span></td><td><strong>Auth hardening.</strong> No login rate limit/lockout; TOTP secret plaintext; no throttling on recovery codes; no session/audit events; invitation acceptance path does not re-auth existing users.</td><td>Per-IP/account throttling, backoff, encrypt 2FA secrets, audit auth events, rotate sessions on privilege changes.</td></tr>
+      <tr><td><span class="badge high">H-10</span></td><td><strong>Runtime readiness.</strong> No startup secret validation, no migration rollback runner, no request IDs/metrics/tracing, no CSP/security headers, no CSRF token beyond SameSite=Lax, no body-size guard for base64.</td><td>Startup config checks, security headers/CSP, request limits, structured logs, graceful shutdown, migration tooling, CI.</td></tr>
+      <tr><td><span class="badge high">H-11</span></td><td><strong>Multi-outlet exposure.</strong> <code>outletId=all</code> and outlet switching lack role/outlet policy restrictions across orders/reports.</td><td>Role–outlet policy matrix enforced in queries/exports; cross-outlet tests.</td></tr>
+      <tr><td><span class="badge high">H-12</span></td><td><strong>Missing security/module tests.</strong> No tests for OTP/2FA bypass, webhook replay, upload XSS/access, backups, throttling, outlet isolation, idempotency races, notes/GST integration, reports correctness or UI E2E.</td><td>Security regression suite, route authorization matrix, rounding/property tests, Playwright E2E after UI exists.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">04 · Medium &amp; low findings</div>
+  <h2>Platform, data and operational weaknesses</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Medium</h3>
+      <ul>
+        <li><strong>Data integrity:</strong> only 4 <code>REFERENCES</code> clauses in base schema; orphans possible; enforce FKs and backfill.</li>
+        <li><strong>Indexes:</strong> 51 indexes across 84 domain tables; tenant/date/status/FK lookup indexes incomplete.</li>
+        <li><strong>Migrations:</strong> migration tables absent from base <code>SCHEMA_SQL</code>; no checksum/rollback command or tested <code>down</code>.</li>
+        <li><strong>Money/quantities:</strong> paise integers good; quantities/stock REAL and unit conversion boundaries need tests.</li>
+        <li><strong>Migrations/error handling:</strong> broad catches can hide state-transition errors; some writes non-transactional.</li>
+        <li><strong>Privacy:</strong> customer PII lacks retention/export/delete, consent audit; uploaded KYC documents lack access control.</li>
+        <li><strong>Realtime/notifications:</strong> written to DB only; no push/email/SMS transport; polling-only KDS/storefront.</li>
+        <li><strong>Observability:</strong> no metrics/tracing/error tracking/alerting; minimal logging.</li>
+        <li><strong>API docs/drift:</strong> docs vs actual names (areas/floors, duplicate note tables) and no OpenAPI contract tests.</li>
+        <li><strong>Backups:</strong> no schedule/restore test/encryption/retention; tenant-triggered copy leaks all tenants.</li>
+        <li><strong>Local-mode leakage:</strong> dev OTP, mock gateway and local AI not gated by environment.</li>
+        <li><strong>Storage:</strong> local filesystem, no malware scan/signed URLs/quotas/cleanup.</li>
+        <li><strong>Platform admin:</strong> flag/expense writes lack audit; no MFA requirement.</li>
+        <li><strong>Pagination/sync:</strong> uneven pagination; offline device identity/conflict policy minimal.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Low</h3>
+      <ul>
+        <li>Hardcoded default 500 bps tax fallback should be documented as config default only.</li>
+        <li>Docs vs code naming drift causes audit confusion.</li>
+        <li>No lint/format/coverage gates in package scripts/CI.</li>
+        <li>No API deprecation/versioning policy beyond path prefix.</li>
+        <li>Test helper returns plain text under <code>data</code>; keep contract consistent.</li>
+        <li>No timezone/currency/locale utilities beyond basic settings.</li>
+        <li>No admin UI for secret rotation/settings.</li>
+        <li>No outbox pattern for crash-safe webhooks/payment confirmation.</li>
+      </ul>
+      <h3>Security quick wins</h3>
+      <p class="small">Before larger feature work: rotate all defaults, restrict <code>/settings</code> and <code>/files</code>, block active uploads, gate <code>devCode</code>/OTP 2FA, remove tenant backups. Each is isolated and testable.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">05 · Module audit — part 1</div>
+  <h2>M01–M09: status and gaps</h2>
+
+  <div class="module">
+    <div class="module-head"><h3>M01 · Onboarding, auth and staff</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> signup/login/logout/me, switch restaurant/outlet, change password, PIN, OTP, 2FA setup/enable/disable, sessions; staff list/invite/update/reset, overrides, audit viewer, settings, outlets, domains, uploads, backups.</p>
+    <p><strong>Gaps/loopholes:</strong> OTP dev code + weak RNG + 2FA bypass; no login/OTP/IP rate limit/failed audit; default signing secret; plaintext TOTP secret; settings secret exposure; invitation outlet not enforced; no forgot-password self-service; uploaded active content/public files.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M02 · Storefront and QR</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> public restaurant/menu lookup, QR table session token, cart add/update/clear, public order placement/view, assistance, feedback, leads, assistant, public reservation slots/create; QR generation; diner tokens.</p>
+    <p><strong>Gaps:</strong> no diner UI/PWA; diner token default secret; no rate limit/CAPTCHA on public writes; no QR token rotation/revocation; no abandoned-cart cleanup; storefront theming minimal; no search/filter/hours.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M03 · Ordering and tables</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> areas/tables/sessions/QR, order create/list/detail/status/rounds, KOT/status/reprint, kitchen links/KDS token, delivery zones/couriers/deliveries/proofs, order events.</p>
+    <p><strong>Gaps:</strong> <code>allowCustomLines</code>/client price/tax and arbitrary modifier prices bypass menu/tax; modifier min/max not enforced; <code>interState</code> never true; no table merge/transfer or per-line edit/cancel; no scheduled-order processor; no realtime KDS; no print worker; outletId=all lacks role restriction.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M04 · Delivery and riders</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> delivery zones, couriers, delivery create/list/status, proof capture.</p>
+    <p><strong>Gaps:</strong> no rider auth/app, shifts, tracking, routes or delivery OTP; proof accepts arbitrary fileUrl/note without ownership/signature verification; delivery distance/lat-lng client-provided; no COD rider reconciliation.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M05 · Menu and catalogue</h3><span class="ok">MOSTLY IMPLEMENTED</span></div>
+    <p><strong>Implemented:</strong> categories, items, variants, modifier groups/modifiers, outlet overrides, CSV import/export, combos CRUD, menu scan route.</p>
+    <p><strong>Gaps:</strong> no schedule menus, stock-aware availability, allergens/nutrition or image upload flow; import lacks preview/apply transaction UX and some change audits; modifiers not enforced at order time; scan is local placeholder; no menu UI.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M06 · Inventory and purchasing</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> ingredients CRUD, stock adjust, purchases, wastages, stock movements, recipes with unit conversion, vendor list/create, batches list/create, purchase scan; purchase writes audited.</p>
+    <p><strong>Gaps:</strong> inverted low-stock alert condition; negative stock clamped; batches not consumed FIFO/expiry; wastage/adjustment/batch not audited; no vendor update/delete or purchase invoice lifecycle; only basic units; no outlet transfers.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M07 · Kitchen, KDS and printing</h3><span class="partial">PARTIAL / BACKEND ONLY</span></div>
+    <p><strong>Implemented:</strong> stations/printers CRUD, KOT create/status/reprint, print jobs queue/status/retry, KDS link/token.</p>
+    <p><strong>Gaps:</strong> no printer driver/bridge/worker; jobs stay pending unless manually updated; no realtime KDS; no bump/timer/SLA workflow; no offline printer resilience or routing fallback audit.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M08 · POS and offline billing</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> POS order creation, table billing, split/merge session billing, offline sync pull/changes/batch.</p>
+    <p><strong>Gaps:</strong> no POS client/offline storage/service worker; sync server-only; coarse conflict policy; no device management/revocation; no shift/handoff UI; custom-line price/tax bypass.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M09 · Payments</h3><span class="partial">PARTIAL / MOCK ONLY</span></div>
+    <p><strong>Implemented:</strong> bill payments, pending UPI intent, confirm, webhook, refunds, split bills, internal deposit payment method.</p>
+    <p><strong>Gaps:</strong> mock PSP only; known default webhook secret; no timestamp/replay protection or raw-body signature tests; no reconciliation/settlement/payout reports; basic cash session variance.</p>
+  </div>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">06 · Module audit — part 2</div>
+  <h2>M10–M18: status and gaps</h2>
+
+  <div class="module">
+    <div class="module-head"><h3>M10 · GST and invoicing</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> sequential FY invoice numbering, bill lines with HSN/tax, inclusive/exclusive tax, CGST/SGST/IGST split, round-off, refund/void credit notes, GST report, credit/debit notes.</p>
+    <p><strong>Gaps:</strong> orders never reach IGST; legacy <code>credit_notes</code> vs new <code>credit_debit_notes</code> (<code>tax_paise = 0</code>, absent from reports); no GSTR-1/3B filing pack; buyer GSTIN/place of supply not validated/used; UTC date boundaries.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M11 · Loss control and cash</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> manager-PIN approvals listing, discount threshold/PIN, refund/void PIN, cash sessions open/current/close, expenses, day-close report, audit viewer.</p>
+    <p><strong>Gaps:</strong> no full reconciliation workflow/variance approval/reason codes; approvals derived from audit not first-class states; PIN lockout DoS; missing audit on some cash actions; no tamper-evident audit chain.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M12 · Reservations</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> slots CRUD, reservation create/list/update, capacity, deposits pay/refund/forfeit/apply, public slots/create.</p>
+    <p><strong>Gaps:</strong> oversized deposit rejected instead of split/refund; table assignment not validated for availability; no waitlist; public spam protection absent; UTC/timezone handling; no reminder/no-show tracking.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M13 · CRM, loyalty and marketing</h3><span class="partial">PARTIAL / LOCAL MODE</span></div>
+    <p><strong>Implemented:</strong> customers CRUD, loyalty ledger, coupons with limits/expiry, campaigns create/send local, feedback/leads.</p>
+    <p><strong>Gaps:</strong> campaign send count/notification only, no SMS/WhatsApp/email provider, weak consent enforcement; coupon max-use race/no per-customer caps; no downgrade/expiry policy; no customer export/delete.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M14 · Reports</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> dashboard, sales, menu, finance, kitchen, GST, stock reports, CSV export, day-close.</p>
+    <p><strong>Gaps:</strong> UTC date ranges; no scheduled delivery/saved filters/realtime dashboards; new credit/debit notes excluded; outletId=all lacks owner-only restriction.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M15 · Platform admin and subscriptions</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> restaurant status, plans, subscriptions, invoices, announcements, feature flags, platform expenses, tenant suspension check.</p>
+    <p><strong>Gaps:</strong> no dunning/grace/read-only automation or renewal scheduler; no payment collection; flag/expense writes lack audit; no tenant rollout evaluation endpoint; no platform audit trail; no backup scheduler/restore test.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M16 · Multi-outlet</h3><span class="partial">PARTIAL</span></div>
+    <p><strong>Implemented:</strong> outlets CRUD, switch outlet/restaurant, outlet-scoped orders/tables/settings, report outlet selector.</p>
+    <p><strong>Gaps:</strong> membership is restaurant-level not outlet-scoped; invited outlet ignored; any member can switch any outlet; no outlet inventory transfers; no consolidated menu pricing UI; varying kitchen/report scoping.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M17 · AI features</h3><span class="partial">PARTIAL / LOCAL PROVIDER</span></div>
+    <p><strong>Implemented:</strong> assist, voice bill, dish photo placeholder, upsell suggestions, menu/purchase scans, quotas/usage ledger, attachments.</p>
+    <p><strong>Gaps:</strong> deterministic local/mock provider, no real LLM/vision/OCR or secret management; scans return <code>needs_configuration</code>; no worker/retry; no PII redaction, cost ledger, moderation or prompt-injection controls; no AI admin UI.</p>
+  </div>
+  <div class="module">
+    <div class="module-head"><h3>M18 · PWA, SEO and integrations</h3><span class="partial">PARTIAL / BACKEND ONLY</span></div>
+    <p><strong>Implemented:</strong> verification submissions/review, directory listings opt-in/publish, public directory, sitemap.xml.</p>
+    <p><strong>Gaps:</strong> no manifest/service worker/offline shell/icons/UI; no robots.txt, Open Graph, JSON-LD or root landing page; no outbound integration/webhook config; no moderation/abuse controls.</p>
+  </div>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">07 · Cross-cutting checks</div>
+  <h2>Data, money, testing and operations</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Tenancy &amp; permissions</h3>
+      <p>Most route SQL includes <code>restaurant_id</code>, and many mutations use <code>authorize(c, action)</code>. Exceptions and risks: public files/backups, settings read, outlet-scoped membership gap, coarse <code>readTenant</code> reads, and no per-route isolation matrix. Add mandatory tenant scope helper + tests.</p>
+      <h3>Idempotency</h3>
+      <p>Global <code>Idempotency-Key</code> exists for authenticated tenant requests only; check-then-side-effect-then-store race; no request-body hash; 27 public routes and platform actions rely on route logic/none. Reserve key atomically first.</p>
+      <h3>Audit log</h3>
+      <p>Explicit <code>writeAudit</code> covers many money/admin actions, but not all writes or security events. Log before/after, actor, tenant, IP/UA, request ID; never log secrets.</p>
+    </div>
+    <div class="card">
+      <h3>Money &amp; tax</h3>
+      <p>Amounts are integer paise and <code>tax.ts</code> tests cover rounding/inclusive/exclusive/GST split. Risks: custom price/tax input, unreachable IGST, duplicate credit-note tables, UTC FY boundaries, no filing exports. Add property tests and end-to-end GST scenarios.</p>
+      <h3>Testing</h3>
+      <p>57 tests pass, focusing on happy-path API, tax, permissions, P0/P1 gaps and AI. Missing: security regressions, concurrency/idempotency races, webhook replay, file access/XSS, throttling, multi-outlet isolation, reports, UI E2E, load/fuzz.</p>
+      <h3>Operations</h3>
+      <p>No request IDs, metrics, tracing, error tracking, rate-limit store, CSP/security headers, body-size limits, CI lint/type/test/build gate, backup scheduler/restore test, or migration rollback/checksum command.</p>
+    </div>
+  </div>
+
+  <h3>Recommended test layers</h3>
+  <table>
+    <thead><tr><th>Layer</th><th>Coverage to add</th></tr></thead>
+    <tbody>
+      <tr><td>Unit</td><td>Tax/rounding/property tests, unit conversion, TOTP/OTP/secret validation, coupon/deposit/refund math.</td></tr>
+      <tr><td>Integration</td><td>Every route: method+path auth matrix, tenant/outlet isolation, idempotency (including concurrent duplicates), webhook replay/signature, upload access/XSS, audit events.</td></tr>
+      <tr><td>E2E</td><td>Owner onboarding, staff invite/login/2FA, menu→order→KOT→bill→pay→refund, KDS, offline sync, reservation deposit, platform admin, storefront/PWA after UI exists.</td></tr>
+      <tr><td>Non-functional</td><td>Load (storefront/report queries), backup/restore drill, rate-limit abuse test, dependency/secret scan, accessibility audit.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="page page-break">
+  <div class="kicker">08 · Remediation roadmap</div>
+  <h2>Fix order and acceptance gate</h2>
+  <h3>P0 — before external/production access</h3>
+  <ul class="roadmap">
+    <li><strong>Auth:</strong> gate <code>devCode</code>, use <code>crypto.randomInt</code>, require 2FA in OTP verify, per-IP/account rate limits, audit auth events, require <code>APP_SECRET</code>, remove fallbacks.</li>
+    <li><strong>Secrets/files:</strong> protect <code>GET /settings</code>, redact/rotate webhook secret, signed tenant file access, block active uploads, request limits, disable tenant full-DB backups.</li>
+    <li><strong>Pricing/tax:</strong> reject client prices/taxes/custom modifiers, PIN-approve custom lines, enforce modifier rules, implement IGST from place of supply + GSTIN validation, unify note tables and reports.</li>
+    <li><strong>Tenant boundaries:</strong> membership outlet scope, enforce switch-outlet/report outlet=all, route-level isolation tests.</li>
+  </ul>
+  <h3>P1 — core completeness &amp; safety</h3>
+  <ul class="roadmap">
+    <li><strong>Idempotency/concurrency:</strong> atomic key reservation, body hashing, public/platform coverage, race tests.</li>
+    <li><strong>Audit:</strong> cover inventory wastage/adjustments/batches, reservations, CRM/campaigns/coupons, public orders, platform flags/expenses, backups, file access, auth failures.</li>
+    <li><strong>Inventory:</strong> fix low-stock condition, negative-stock policy, FIFO batch consumption/reversal, stock mutation audits, vendor lifecycle.</li>
+    <li><strong>Frontend/PWA:</strong> build all screens from docs/06, manifest/service worker/offline POS, responsive/accessibility checks, Playwright E2E.</li>
+    <li><strong>Integrations:</strong> real gateway/AI/SMS/campaign adapters, secret management, retries/workers/outbox, observability.</li>
+  </ul>
+  <h3>P2 — hardening &amp; scale</h3>
+  <ul class="roadmap">
+    <li>Realtime KDS/storefront, print workers, AI/notification/backup/invoice schedulers with checkpoint/retry.</li>
+    <li>FK constraints, composite indexes, query-plan checks, migration checksums/rollback, data cleanup.</li>
+    <li>PII retention/export/delete, consent audit, GST filing packs, encrypted backups, access logs, DPA docs.</li>
+    <li>Request IDs, structured logs, metrics/tracing, error tracking, security headers/CSP, CI gates, coverage thresholds, load/security tests.</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Audit closed when:</strong> every P0 finding has a regression test and passes <code>vitest</code>, <code>tsc --noEmit</code>, <code>next build</code> and browser E2E smoke; every critical/high finding has an owner, fix commit and verification evidence; every module matrix “Partial/Missing” item has an accepted ticket.
+  </div>
+
+  <h3>Limitations</h3>
+  <p class="small">This audit is a static code/spec review plus existing automated checks. It did not perform live penetration testing, concurrency/fuzz/load testing, migration rollback execution, third-party gateway/SMS/AI integration testing or production infrastructure review.</p>
+  <div class="footer"><span>Restaurant SaaS Codebase Audit</span><span>2026-12-21 · 8 sections</span></div>
+</section>
+</body>
+</html>

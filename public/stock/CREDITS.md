@@ -1,0 +1,2 @@
+- service-floor.jpg: Photo by dnovac on Pixabay (https://pixabay.com/photos/restaurant-paris-france-bistro-4011989/)
+- kitchen-pass.jpg: Photo by Pexels on Pixabay (https://pixabay.com/photos/restaurant-cooking-chef-kitchen-1284351/)
