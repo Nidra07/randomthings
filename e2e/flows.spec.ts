@@ -53,12 +53,14 @@ test.describe("public and staff surfaces", () => {
   test("tenant owner cannot open the platform console, platform admin can", async ({ page }) => {
     await login(page, "owner@spiceroute.test");
     await page.goto("/platform");
-    await expect(page).not.toHaveURL(/\/platform\/restaurants/);
-    expect(page.url()).toMatch(/\/platform\/login|\/app/);
+    await expect(page).toHaveURL(/\/platform\/login|\/app/);
+    await expect(page.getByRole("navigation", { name: "Platform", exact: true })).toHaveCount(0);
+    const denied = await page.request.get("/api/v1/platform/overview");
+    expect([401, 403]).toContain(denied.status());
 
     await page.context().clearCookies();
     await login(page, "admin@restro.test", { platform: true });
-    await expect(page).toHaveURL(/\/platform/);
+    await expect(page.getByRole("navigation", { name: "Platform", exact: true })).toBeVisible();
     await expect(page.getByText(/Spice Route Kitchen|Coastal Catch/i).first()).toBeVisible();
   });
 });
