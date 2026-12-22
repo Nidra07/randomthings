@@ -14,3 +14,7 @@ data
 next-env.d.ts
 tsconfig.tsbuildinfo
 coverage
+
+.mlai/
+.env.*
+!.env.example
